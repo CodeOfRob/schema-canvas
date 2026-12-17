@@ -4,6 +4,7 @@ import { computeDiff } from "../diff.js";
 import { arrangeByKind, arrangeByRelations } from "../layout.js";
 import { advanceForceSimulation, arrangeForces, createForceSimulation, framePositions } from "../layout-force.js";
 import { arrangeRadial } from "../layout-radial.js";
+import { toggledServiceFocus } from "../service-frames.js";
 import { S } from "../strings.js";
 import {
   state, activeModel, activePositions, entityById, estimatedBox, isEditing, isRelationHidden, axisKeys, kindOf, moduleOf, pushUndo, popUndo, savePref, tileOf, BOX_WIDTH,
@@ -124,6 +125,24 @@ export function toggleLineType(type) {
     if (relation && isRelationHidden(relation)) state.sel = null;
   }
   refresh();
+}
+
+/**
+ * Click on a service's frame label: shows only that service's modules, or all again (service-frames.js). Goes through
+ * the module filter (state.hidden.module, changed in place: the filter buttons hold that Set), so no new filter state.
+ */
+export function toggleServiceFocus(service) {
+  const byService = {};
+  for (const [key, spec] of Object.entries(state.page.config.modules)) (byService[spec.service] = byService[spec.service] || []).push(key);
+  const next = toggledServiceFocus(state.hidden.module, byService, service);
+  state.hidden.module.clear();
+  for (const key of next) state.hidden.module.add(key);
+  savePref("hidden-modules", state.hidden.module);
+  if (state.sel && state.sel.kind === "module" && state.hidden.module.has(state.sel.id)) state.sel = null;
+  document.querySelectorAll("#module-filter button[data-key]").forEach(b => b.setAttribute("aria-pressed", String(!state.hidden.module.has(b.dataset.key))));
+  refresh();
+  const label = document.querySelector('g.sflabel[data-service="' + CSS.escape(service) + '"]');
+  if (label) label.focus();
 }
 
 // ---------- positions ----------

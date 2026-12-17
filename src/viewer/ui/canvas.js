@@ -6,7 +6,7 @@ import { STATUS_LABEL, S } from "../strings.js";
 import {
   state, activeModel, activePositions, axisClass, axisKeys, axisLabel, entityById, entityStatus, fieldStatus, indexesOf, isEditing, isFilteredOut, isRelationHidden, kindOf, moduleOf, relationStatus, serviceOf, switchableLineTypes, tableColourAxis, tileOf,
 } from "./state.js";
-import { addField, commit, pickForLink, renameEntity, renameField, select, setReviewed, toggleGroupMember } from "./actions.js";
+import { addField, commit, pickForLink, renameEntity, renameField, select, setReviewed, toggleGroupMember, toggleServiceFocus } from "./actions.js";
 import { esc } from "./html.js";
 import { moduleTagHtml } from "./module-marks.js";
 import { drawModuleEdges, renderModuleCanvas } from "./module-view.js";
@@ -347,6 +347,8 @@ function onPointerDown(ev) {
     startDrag(ev, { kind: "lasso", vx: ev.clientX - vr.left, vy: ev.clientY - vr.top, box, hitId: hit && hit.dataset.id });
     return;
   }
+  const serviceLabel = ev.target.closest("g.sflabel");
+  if (serviceLabel) { toggleServiceFocus(serviceLabel.dataset.service); return; }
   const moduleEdge = ev.target.closest("g.medge");
   if (moduleEdge) { select({ kind: "module-edge", id: moduleEdge.dataset.edge }); return; }
   const label = ev.target.closest("g.lbl, .fbadge");
@@ -512,6 +514,8 @@ export function initCanvas() {
   viewport.addEventListener("keydown", ev => {
     const ent = ev.target.closest && ev.target.closest(".ent");
     if (ent && ev.key === "Enter" && ev.target === ent) select({ kind: "entity", id: ent.dataset.id });
+    const serviceLabel = ev.target.closest && ev.target.closest("g.sflabel");
+    if (serviceLabel && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); toggleServiceFocus(serviceLabel.dataset.service); }
     const moduleBox = ev.target.closest && ev.target.closest(".mod");
     if (moduleBox && ev.key === "Enter" && ev.target === moduleBox) select({ kind: "module", id: moduleBox.dataset.module });
   });

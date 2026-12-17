@@ -108,8 +108,8 @@ filter buttons use the same colour per module: its `color`, else the built-in pa
 module carry no tag; a page without `modules` shows neither tags nor the legend. Tags only draw: box sizes, layouts
 and counts stay the same. The module view shows no tags and no legend (its boxes are the modules).
 
-A page with both `dataKinds` and `modules` adds **Colour tables by** to the legend: **Data kind** (the default) or
-**Module** decides what the coloured left edge of each table shows, with the colour of that data kind or module. A table
+A page with at least two of `dataKinds`, `modules` and `services` adds **Colour tables by** to the legend: **Data kind**
+(the default), **Module** or **Service** (only with `services`; a table has the service of its module) decides what the coloured left edge of each table shows, with the colour of that data kind or module. A table
 without a module has a plain edge in module mode. The legend shows the data-kind colours next to the choice while tables
 are coloured by data kind; the module colours are in the **Modules** section. The choice is saved per browser and only
 draws: the data-kind filter keeps filtering by data kind, the data-kind zones stay, the diff colours keep the other
@@ -158,6 +158,13 @@ tab (the module view uses one configuration for both).
 The module view's summary shows the balance per boundary as plain lines: foreign keys inside each service, per pair
 of services the foreign keys across (should be 0) and the opaque references across, and the number of **unjudged**
 foreign keys, those where a table has no module and so no service. Relations are counted, not module arrows.
+
+The module view draws one **frame** per service around its module boxes, labelled with the service and tinted with its
+`color`. With no saved positions the automatic arrangement layers each service on its own and places the services side
+by side in the order of `services` (never ordered by dependency: services may depend on each other in a cycle through
+opaque references); dragged positions win as always. Click a frame's label (or press Enter) to show only that service's
+modules, click again to show all; this uses the module filter, so it is saved like any filter choice. Frames are
+drawing only: they never move a box or change a count.
 
 Known limit: a module belongs to exactly one service. A platform module replicated into several databases cannot be
 expressed.

@@ -31,7 +31,8 @@ function injectAxisStyles({ dataKinds, modules, services }) {
   const serviceRules = Object.values(services).map((spec, i) =>
     ".world.by-service .ent.s-" + i + " { border-left: 5px solid " + color(spec, i) + "; }\n" +
     ".lkey.s-" + i + "::before { background: " + color(spec, i) + "; }\n" +
-    "svg.links g.sframe.s-" + i + " rect { stroke: " + color(spec, i) + "; fill: color-mix(in srgb, " + color(spec, i) + " 7%, transparent); }\n" +
+    "svg.links g.sframe.s-" + i + " rect.sbox { stroke: " + color(spec, i) + "; fill: color-mix(in srgb, " + color(spec, i) + " 7%, transparent); }\n" +
+    "svg.links g.sframe.s-" + i + " g.sflabel rect { stroke: " + color(spec, i) + "; }\n" +
     "svg.links g.sframe.s-" + i + " text { fill: " + color(spec, i) + "; }");
   const style = document.createElement("style");
   style.textContent = [...kindRules, ...moduleRules, ...serviceRules].join("\n");

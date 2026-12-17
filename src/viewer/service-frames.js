@@ -6,7 +6,7 @@
 /** Distance of the frame from the boxes it surrounds, in px. */
 export const SERVICE_FRAME_PAD = 36;
 /** Extra room above the top padding for the frame's label. */
-export const SERVICE_FRAME_HEADER = 26;
+const SERVICE_FRAME_HEADER = 26;
 
 /**
  * @param boxes [{x, y, w, h, service}] drawn module boxes, top-left; service is a key or null/undefined
