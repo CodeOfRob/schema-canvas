@@ -1,6 +1,6 @@
 // Automatic arrangements. Pure functions: boxes in ({id, x, y, w, h}, top-left), positions out ({id: [x, y]}).
 import { centredNodes, positionsAtOrigin } from "./geometry.js";
-import { arrangeLayered } from "./layout-layered.js";
+import { arrangeLayered, arrangeLayeredByService } from "./layout-layered.js";
 
 /** Where every automatic arrangement puts the drawing's top-left corner (room for the zone labels above it). */
 export const ORIGIN = [60, 80];
@@ -241,12 +241,19 @@ const MODULES_PER_ROW = 4;
 let derivedModules = { signature: "", pos: {} };
 
 /**
- * The derived arrangement. With layer rules (any module declares dependsOn) the modules are layered by their declared
+ * The derived arrangement. With services (graph.services) each service is arranged on its own and the blocks sit side
+ * by side. Else, with layer rules (any module declares dependsOn) the modules are layered by their declared
  * dependencies (layout-layered.js): cheap, and it only reads dependsOn plus foreign-key edges. Without them related
  * modules are pulled together by the stress layout, memoised because it is not cheap. The memo key is built from the
  * passed edges only, so callers must pass every edge (also the ones a viewer hides) to keep positions stable.
  */
 function deriveModulePositions(graph, box) {
+  // Services declared: one layered block per service, side by side (cheap, so no memo key is needed: the assignment is
+  // read from the nodes every time and a changed assignment always re-arranges).
+  if (graph.services) {
+    const pos = arrangeLayeredByService(graph.nodes, graph.edges, box, graph.services.services.map(s => s.key), MODULE_GAP);
+    return Object.fromEntries(Object.entries(pos).map(([key, [x, y]]) => [key, [x + ORIGIN_X, y + ORIGIN_Y]]));
+  }
   if (graph.layered) {
     const pos = arrangeLayered(graph.nodes, graph.edges, box, MODULE_GAP);
     return Object.fromEntries(Object.entries(pos).map(([key, [x, y]]) => [key, [x + ORIGIN_X, y + ORIGIN_Y]]));

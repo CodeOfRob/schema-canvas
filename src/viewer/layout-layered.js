@@ -132,3 +132,28 @@ export function arrangeLayered(nodes, edges, box, { gapX = 120, gapY = 110 } = {
   outside.forEach((n, i) => { pos[n.key] = [right, (stackHeight - outsideHeight) / 2 + i * pitchY]; });
   return positionsAtOrigin(Object.entries(pos).map(([id, [x, y]]) => ({ id, x: x + box.w / 2, y: y + box.h / 2, ...box }))).pos;
 }
+
+// Edge to edge between two service blocks: wider than twice SERVICE_FRAME_PAD (service-frames.js) so the frames drawn
+// around the blocks keep a visible gap.
+const SERVICE_BLOCK_GAP = 240;
+
+/**
+ * One layered arrangement per service, the blocks side by side from left to right in `serviceOrder` (config order; never
+ * dependency order: services may depend on each other in a cycle through opaque references), top-aligned. Modules
+ * without a service (the unassigned "(no module)" node) form the last block. Only edges inside a block count.
+ * @param nodes [{ key, service?, dependsOn?, unassigned? }], @param serviceOrder service keys in config order
+ * @returns {key: [x, y]} top-left positions, the drawing's top-left corner at (0, 0)
+ */
+export function arrangeLayeredByService(nodes, edges, box, serviceOrder, gaps) {
+  for (const n of nodes) if (n.service !== undefined && !serviceOrder.includes(n.service)) throw new Error("module " + n.key + " names unknown service " + n.service);
+  const groups = [...serviceOrder.map(s => nodes.filter(n => n.service === s)), nodes.filter(n => n.service === undefined)].filter(g => g.length);
+  const pos = {};
+  let left = 0;
+  for (const group of groups) {
+    const keys = new Set(group.map(n => n.key));
+    const block = arrangeLayered(group, edges.filter(e => keys.has(e.from) && keys.has(e.to)), box, gaps);
+    for (const [key, [x, y]] of Object.entries(block)) pos[key] = [x + left, y];
+    left += Math.max(...Object.values(block).map(p => p[0])) + box.w + SERVICE_BLOCK_GAP;
+  }
+  return pos;
+}

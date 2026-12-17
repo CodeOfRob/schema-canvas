@@ -90,7 +90,7 @@ function serviceBalance(model, services, modules, keyOf) {
  * @param {{ modules: object, services?: object, moduleOf: (entity) => string | null, tileOf: (relation) => { other: string } | null }} options
  *   modules: config.modules; moduleOf: the module axis resolver; tileOf: the tile rule (relations that are no line)
  * @returns {{
- *   nodes: { key, label, color?, dependsOn?: string[], unassigned?: true, entityIds: string[], tableCount, internalRelationCount, hiddenRelationCount }[],
+ *   nodes: { key, label, color?, service?, dependsOn?: string[], unassigned?: true, entityIds: string[], tableCount, internalRelationCount, hiddenRelationCount }[],
  *   edges: { key, kind: "fk" | "opaque", from, to, relations: string[], violation: null | "cycle" | "not-allowed" | "service-boundary" }[],
  *   layered: boolean,
  *   services?: { services: { key, label, moduleKeys, fkInside }[], pairs: { a, b, fkAcross, opaqueAcross }[], unjudgedFkCount }
@@ -105,7 +105,7 @@ export function buildModuleGraph(model, { modules, services = {}, moduleOf, tile
     return [e.id, key && modules[key] ? key : UNASSIGNED];
   }));
   const nodes = Object.entries(modules).map(([key, spec]) => ({
-    key, label: spec.label, ...(spec.color ? { color: spec.color } : {}), ...(spec.dependsOn !== undefined ? { dependsOn: [...spec.dependsOn] } : {}),
+    key, label: spec.label, ...(spec.color ? { color: spec.color } : {}), ...(spec.service ? { service: spec.service } : {}), ...(spec.dependsOn !== undefined ? { dependsOn: [...spec.dependsOn] } : {}),
     entityIds: [], tableCount: 0, internalRelationCount: 0, hiddenRelationCount: 0,
   }));
   const unassigned = { key: UNASSIGNED, label: "", unassigned: true, entityIds: [], tableCount: 0, internalRelationCount: 0, hiddenRelationCount: 0 };
