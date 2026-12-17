@@ -5,7 +5,7 @@ import { declaresLayers } from "../module-graph.js";
 import { saveJsonFile, pickJsonFile } from "../storage.js";
 import { S, STATUS_LABEL } from "../strings.js";
 import { applyTransform, clearMultiSelection, drawLinks, fitAll, renderCanvas, setZoom } from "./canvas.js";
-import { addGroup, addTable, arrange, clearModulePositions, commit, isForceSpacingLive, placeMissing, restoreArrangement, select, setForceSpacing, setModuleView, setView, startGrouping, startLinking, toggleLineType, undo } from "./actions.js";
+import { addGroup, addTable, arrange, clearModulePositions, commit, isForceSpacingLive, placeMissing, restoreArrangement, select, setForceSpacing, setHiddenModules, setModuleView, setView, startGrouping, startLinking, toggleLineType, undo } from "./actions.js";
 import { SPACING_RANGE } from "../layout-force.js";
 import { esc } from "./html.js";
 import { legendKeysHtml } from "./module-marks.js";
@@ -48,7 +48,9 @@ export function renderChrome() {
   document.querySelectorAll(".table-view-only").forEach(el => { el.disabled = modules; });
   const arrangeRel = $("arrange-rel");
   arrangeRel.disabled = modules && !Object.keys(state.layout.modules).length;
-  arrangeRel.title = !modules ? S.arrangeByRelationsTitle : declaresLayers(state.page.config.modules) ? S.arrangeModulesLayeredTitle : S.arrangeModulesTitle;
+  arrangeRel.title = !modules ? S.arrangeByRelationsTitle
+    : Object.keys(state.page.config.services || {}).length ? S.arrangeModulesByServiceTitle
+      : declaresLayers(state.page.config.modules) ? S.arrangeModulesLayeredTitle : S.arrangeModulesTitle;
   $("module-view").setAttribute("aria-pressed", String(modules));
   // Opaque references: legend entry only when a model has any (an imported target may add or drop them).
   const opaque = hasOpaqueRelations();
@@ -157,11 +159,16 @@ function buildFilter(axisName) {
     const b = ev.target.closest("button[data-key]");
     if (!b) return;
     const k = b.dataset.key;
+    if (axisName === "module") {
+      const next = new Set(hidden);
+      if (next.has(k)) next.delete(k); else next.add(k);
+      setHiddenModules(next);
+      return;
+    }
     if (hidden.has(k)) hidden.delete(k); else hidden.add(k);
     b.setAttribute("aria-pressed", String(!hidden.has(k)));
     savePref(filter.pref, hidden);
     renderCanvas();
-    if (state.moduleView) view.renderPanel();
   });
 }
 

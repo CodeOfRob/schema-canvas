@@ -23,6 +23,13 @@ export function serviceFrames(boxes, serviceOrder) {
   });
 }
 
+/** { serviceKey: [moduleKey, ...] } in config order; modules without a service are left out. */
+export function moduleKeysByService(config) {
+  const byService = {};
+  for (const [key, spec] of Object.entries(config.modules)) if (spec.service !== undefined) (byService[spec.service] = byService[spec.service] || []).push(key);
+  return byService;
+}
+
 /** True when the module filter shows exactly this service's modules (all of them) and none of the other services'. */
 export function isServiceFocused(hidden, moduleKeysByService, service) {
   return Object.entries(moduleKeysByService).every(([key, modules]) => modules.every(m => hidden.has(m) === (key !== service)));

@@ -49,6 +49,7 @@ export const S = {
   tileListBadge: name => name + " (badge)",
   arrangeByRelations: "Arrange by relations",
   arrangeModulesTitle: "Forget the dragged module positions and arrange the modules by their relations again",
+  arrangeModulesByServiceTitle: "Forget the dragged module positions and arrange the modules per service again: one block per service, layered by dependsOn inside",
   arrangeModulesLayeredTitle: "Forget the dragged module positions and arrange the modules in layers by dependsOn again: foundation at the bottom, dependent modules above",
   arrangeByRelationsTitle: "Related tables close together, few crossing lines and few lines under tables",
   arrangeRadial: "Arrange as a star",

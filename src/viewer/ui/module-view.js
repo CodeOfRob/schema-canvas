@@ -4,7 +4,7 @@ import { UNASSIGNED } from "../../model/page-data.js";
 import { boxBorderPoint } from "../geometry.js";
 import { placeModules } from "../layout.js";
 import { buildModuleGraph } from "../module-graph.js";
-import { isServiceFocused, serviceFrames } from "../service-frames.js";
+import { isServiceFocused, moduleKeysByService, serviceFrames } from "../service-frames.js";
 import { S } from "../strings.js";
 import { select, setModuleView } from "./actions.js";
 import { esc } from "./html.js";
@@ -71,8 +71,8 @@ function violationText(edge) {
     return (directOnly ? S.violationNotDirect : S.violationNotAllowed)(moduleName(edge.from), moduleName(edge.to));
   }
   if (edge.violation === "service-boundary") {
-    const serviceOf = key => { const id = (axisSpec("module", key) || {}).service; return ((state.page.config.services || {})[id] || { label: id }).label; };
-    return S.violationServiceBoundary(moduleName(edge.from), moduleName(edge.to), serviceOf(edge.from), serviceOf(edge.to));
+    const serviceLabelOfModule = key => { const id = (axisSpec("module", key) || {}).service; return ((state.page.config.services || {})[id] || { label: id }).label; };
+    return S.violationServiceBoundary(moduleName(edge.from), moduleName(edge.to), serviceLabelOfModule(edge.from), serviceLabelOfModule(edge.to));
   }
   throw new Error("unknown module edge violation: " + edge.violation);
 }
@@ -88,14 +88,23 @@ function moduleName(key) {
 // that takes clicks (module filter, see actions.js toggleServiceFocus).
 function serviceFramesSvg(boxes) {
   const modules = state.page.config.modules, services = state.page.config.services || {};
-  const byService = {};
-  for (const [key, spec] of Object.entries(modules)) (byService[spec.service] = byService[spec.service] || []).push(key);
+  const byService = moduleKeysByService(state.page.config);
   return serviceFrames(boxes.map(b => ({ ...b, service: modules[b.module].service })), Object.keys(services)).map(f => {
     const label = services[f.service].label, only = isServiceFocused(state.hidden.module, byService, f.service);
     const w = label.length * 7.5 + 20, title = (services[f.service].description ? services[f.service].description + ". " : "") + (only ? S.serviceFrameShowAll : S.serviceFrameShowOnly)(label);
     return '<g class="sframe ' + axisClass("service", f.service) + '"><rect class="sbox" x="' + f.x + '" y="' + f.y + '" width="' + f.w + '" height="' + f.h + '" rx="16" />' +
       '<g class="sflabel" tabindex="0" role="button" aria-pressed="' + only + '" data-service="' + esc(f.service) + '"><title>' + esc(title) + '</title><rect x="' + (f.x + 14) + '" y="' + (f.y + 8) + '" width="' + w + '" height="20" rx="10" /><text x="' + (f.x + 24) + '" y="' + (f.y + 22) + '">' + esc(label) + "</text></g></g>";
   }).join("");
+}
+
+// The label pill is first drawn with a width estimated from the character count (the SVG string is built before the text
+// exists); once in the DOM, the real text width replaces it so the pill always fits any label. Skipped while the SVG has
+// no layout (width 0, e.g. hidden), keeping the estimate.
+function fitServiceLabels(links) {
+  links.querySelectorAll("g.sflabel").forEach(g => {
+    const width = g.querySelector("text").getComputedTextLength();
+    if (width > 0) g.querySelector("rect").setAttribute("width", String(width + 20));
+  });
 }
 
 /** Draws the shown module arrows; returns the number of opaque references left undrawn by the viewer's toggle. */
@@ -125,6 +134,7 @@ export function drawModuleEdges(world, links, graph = shownModuleGraph()) {
     out += '<g class="lbl medge' + viol + (selected ? " sel" : "") + '" data-edge="' + esc(edge.key) + '"><title>' + esc(title) + '</title><rect x="' + (lx - w / 2) + '" y="' + (ly - 9) + '" width="' + w + '" height="18" rx="9" /><text x="' + lx + '" y="' + (ly + 4) + '" text-anchor="middle">' + esc(text) + "</text></g>";
   }
   links.innerHTML = out;
+  fitServiceLabels(links);
   return graph.hiddenOpaqueCount;
 }
 

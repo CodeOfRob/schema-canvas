@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { arrangeLayeredByService } from "../src/viewer/layout-layered.js";
 import { placeModules } from "../src/viewer/layout.js";
-import { SERVICE_FRAME_PAD, serviceFrames, toggledServiceFocus } from "../src/viewer/service-frames.js";
+import { SERVICE_FRAME_PAD, moduleKeysByService, serviceFrames, toggledServiceFocus } from "../src/viewer/service-frames.js";
 
 const BOX = { w: 220, h: 92 };
 const GAPS = { gapX: 120, gapY: 110 };
@@ -61,4 +61,10 @@ test("toggledServiceFocus: first click shows only that service, second restores"
   assert.deepEqual([...focused].sort(), ["a", "b", "f", "x"], "other services hidden, foreign keys kept");
   assert.deepEqual([...toggledServiceFocus(focused, byService, "s2")], ["x"], "second click restores the services' modules");
   assert.deepEqual([...toggledServiceFocus(new Set(["d"]), byService, "s2")].sort(), ["a", "b", "f"], "its own hidden modules come back");
+});
+
+test("moduleKeysByService: module keys per service in config order; modules without a service are left out", () => {
+  const config = { modules: { a: { service: "s1" }, b: { service: "s2" }, c: { service: "s1" }, d: {} } };
+  assert.deepEqual(moduleKeysByService(config), { s1: ["a", "c"], s2: ["b"] });
+  assert.deepEqual(moduleKeysByService({ modules: {} }), {});
 });

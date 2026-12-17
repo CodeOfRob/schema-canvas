@@ -4,7 +4,7 @@ import { computeDiff } from "../diff.js";
 import { arrangeByKind, arrangeByRelations } from "../layout.js";
 import { advanceForceSimulation, arrangeForces, createForceSimulation, framePositions } from "../layout-force.js";
 import { arrangeRadial } from "../layout-radial.js";
-import { toggledServiceFocus } from "../service-frames.js";
+import { moduleKeysByService, toggledServiceFocus } from "../service-frames.js";
 import { S } from "../strings.js";
 import {
   state, activeModel, activePositions, entityById, estimatedBox, isEditing, isRelationHidden, axisKeys, kindOf, moduleOf, pushUndo, popUndo, savePref, tileOf, BOX_WIDTH,
@@ -128,19 +128,22 @@ export function toggleLineType(type) {
 }
 
 /**
- * Click on a service's frame label: shows only that service's modules, or all again (service-frames.js). Goes through
- * the module filter (state.hidden.module, changed in place: the filter buttons hold that Set), so no new filter state.
+ * Replaces the module filter's hidden set (changed in place: the filter buttons hold that Set), saves it, drops a
+ * selection that is now hidden, syncs the buttons and redraws everything with refresh(). Shared by the filter buttons
+ * and the service frame labels, so both behave the same.
  */
-export function toggleServiceFocus(service) {
-  const byService = {};
-  for (const [key, spec] of Object.entries(state.page.config.modules)) (byService[spec.service] = byService[spec.service] || []).push(key);
-  const next = toggledServiceFocus(state.hidden.module, byService, service);
+export function setHiddenModules(next) {
   state.hidden.module.clear();
   for (const key of next) state.hidden.module.add(key);
   savePref("hidden-modules", state.hidden.module);
   if (state.sel && state.sel.kind === "module" && state.hidden.module.has(state.sel.id)) state.sel = null;
   document.querySelectorAll("#module-filter button[data-key]").forEach(b => b.setAttribute("aria-pressed", String(!state.hidden.module.has(b.dataset.key))));
   refresh();
+}
+
+/** Click on a service's frame label: shows only that service's modules, or all again (service-frames.js). */
+export function toggleServiceFocus(service) {
+  setHiddenModules(toggledServiceFocus(state.hidden.module, moduleKeysByService(state.page.config), service));
   const label = document.querySelector('g.sflabel[data-service="' + CSS.escape(service) + '"]');
   if (label) label.focus();
 }
