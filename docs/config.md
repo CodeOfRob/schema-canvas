@@ -33,6 +33,7 @@ Both are optional side files passed to `build`. Unknown keys are rejected so typ
 | `dataKinds` | Data kinds with `label`, optional CSS `color` and optional `description` (tooltip of the filter button); their order is the zone order. Without a colour a palette colour is used. |
 | `entityKinds` | Kind per table name; target tables inherit the kind of their origin. `"none"` is reserved for "no kind". |
 | `modules` | Modules with `label`, optional CSS `color`, `description`, `dependsOn` (keys of modules it may reference) and `transitive` (boolean, needs `dependsOn`, default `true`); their order is the box and filter order |
+| `services` | Services (deployable units with their own database) with `label`, optional CSS `color` and `description`; each module names its service with `service`, see [Services](#services-database-per-service) |
 | `entityModules` | Module per table name, for models whose tables carry no `module` (for example a current model from an adapter); target tables inherit the module of their origin. `"none"` is reserved for "no module". |
 | `notes` | Extra note per table name, shown in the inspector |
 | `sections` | Text cards below the canvas, `[{ "title", "markdown" }]`: decisions, open questions, glossaries |
@@ -135,6 +136,31 @@ rejected.
 A module without `dependsOn` is not judged (only cycles are marked); `"dependsOn": []` forbids every outgoing
 arrow. Arrows from or to "(no module)" are never judged. Without any `dependsOn` nothing is red. `build`
 rejects `dependsOn` entries that name unknown modules or form a cycle.
+
+### Services (database per service)
+
+`services` groups modules into deployable units, each with its own database. It is all-or-nothing: once `services`
+is declared, **every** module names one with `"service": "<service key>"`, every service has at least one module,
+and `service` without declared `services` is rejected (`build` names the offending module or service). There is no
+default service.
+
+```json
+"services": { "store": { "label": "Store" }, "media": { "label": "Media" } },
+"modules": { "catalog": { "label": "Catalog", "service": "store" }, "assets": { "label": "Assets", "service": "media" } }
+```
+
+The rule: a **foreign key** (a relation without `opaque: true`) between tables in modules of different services is
+red in the module view, whatever the layer rules say (it takes precedence over a cycle or `dependsOn` verdict:
+the boundary separates two databases). It is checked whether or not any module declares `dependsOn`. Opaque
+references across a boundary are allowed and never judged. The check applies to both the current and the target
+tab (the module view uses one configuration for both).
+
+The module view's summary shows the balance per boundary as plain lines: foreign keys inside each service, per pair
+of services the foreign keys across (should be 0) and the opaque references across, and the number of **unjudged**
+foreign keys, those where a table has no module and so no service. Relations are counted, not module arrows.
+
+Known limit: a module belongs to exactly one service. A platform module replicated into several databases cannot be
+expressed.
 
 References to **tile tables** (tile or badge display) take part in the check like any other: one that follows the
 rules stays hidden (counted as `+n` on the box), one that breaks them is drawn as a red arrow, and the arrow's

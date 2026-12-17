@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Services: optional `services` and `module.service` in `config.json` (all-or-nothing). A foreign key between
+  modules of different services is red in the module view (database per service); opaque references across are
+  never judged. The summary shows foreign keys inside, across and opaque across per boundary, plus unjudged ones.
 - Modules: optional `module` per table, `modules` (with `dependsOn` layer rules) and `entityModules` in
   `config.json`, a module selector in the inspector and module filter buttons. A **Modules** view folds the
   tables into one box per module with the foreign-key count per direction; arrows that break `dependsOn` or lie

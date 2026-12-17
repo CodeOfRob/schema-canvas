@@ -8,7 +8,7 @@ import { canChooseTableColour, state, tableColourAxis } from "../src/viewer/ui/s
 // "Colour tables by": data kind (default, today's behaviour) or module; only a page with both axes offers the choice.
 const read = name => JSON.parse(readFileSync(new URL("../examples/bookshop/" + name, import.meta.url), "utf8"));
 function useConfig(change = raw => raw) { state.page = { config: normalizeConfig(change(read("config.json"))) }; }
-const withoutModules = raw => { delete raw.modules; delete raw.entityModules; return raw; };
+const withoutModules = raw => { delete raw.modules; delete raw.services; delete raw.entityModules; return raw; };
 const withoutKinds = raw => { delete raw.dataKinds; delete raw.entityKinds; return raw; };
 
 test("the default colours tables by data kind", () => {

@@ -16,6 +16,7 @@ function useConfig(raw) { state.page = { config: normalizeConfig(raw) }; }
 function withoutModules() {
   const raw = read("config.json");
   delete raw.modules;
+  delete raw.services;
   delete raw.entityModules;
   return raw;
 }
