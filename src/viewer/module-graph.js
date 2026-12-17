@@ -41,7 +41,7 @@ export function declaresLayers(modules) {
  * - null otherwise. Tables without a module have no rule; their edges are never judged.
  * Only foreign-key edges are judged and take part in cycles; opaque edges never do.
  */
-function markViolations(edges, modules) {
+function markLayerViolations(edges, modules) {
   if (!declaresLayers(modules)) return false;
   const allowed = allowedDependencies(modules);
   const judged = edges.filter(e => e.kind === "fk" && e.from !== UNASSIGNED && e.to !== UNASSIGNED);
@@ -55,19 +55,51 @@ function markViolations(edges, modules) {
 }
 
 /**
+ * Database-per-service rule, independent of the layer rules (runs whenever services are declared): a foreign key
+ * between modules of different services is a "service-boundary" violation. It overrides "cycle"/"not-allowed":
+ * the boundary separates two databases, whatever the layers say. Opaque edges and unassigned tables are never judged.
+ */
+function markServiceViolations(edges, modules) {
+  for (const e of edges) {
+    if (e.kind === "fk" && e.from !== UNASSIGNED && e.to !== UNASSIGNED && modules[e.from].service !== modules[e.to].service) e.violation = "service-boundary";
+  }
+}
+
+/** The balance per service boundary; counts relations (not module edges). Tables without a module cannot be judged: counted, not hidden. */
+function serviceBalance(model, services, modules, keyOf) {
+  const list = Object.entries(services).map(([key, spec]) => ({
+    key, label: spec.label, moduleKeys: Object.keys(modules).filter(m => modules[m].service === key), fkInside: 0,
+  }));
+  const byKey = new Map(list.map(s => [s.key, s]));
+  const pairs = [];
+  list.forEach((a, i) => list.slice(i + 1).forEach(b => pairs.push({ a: a.key, b: b.key, fkAcross: 0, opaqueAcross: 0 })));
+  const pairOf = (x, y) => pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x));
+  let unjudgedFkCount = 0;
+  for (const r of model.relations) {
+    const from = keyOf.get(r.from), to = keyOf.get(r.to);
+    if (from === UNASSIGNED || to === UNASSIGNED) { if (!r.opaque) unjudgedFkCount += 1; continue; }
+    const fromService = modules[from].service, toService = modules[to].service;
+    if (fromService === toService) { if (!r.opaque) byKey.get(fromService).fkInside += 1; continue; }
+    pairOf(fromService, toService)[r.opaque ? "opaqueAcross" : "fkAcross"] += 1;
+  }
+  return { services: list, pairs, unjudgedFkCount };
+}
+
+/**
  * @param model normalized model
- * @param {{ modules: object, moduleOf: (entity) => string | null, tileOf: (relation) => { other: string } | null }} options
+ * @param {{ modules: object, services?: object, moduleOf: (entity) => string | null, tileOf: (relation) => { other: string } | null }} options
  *   modules: config.modules; moduleOf: the module axis resolver; tileOf: the tile rule (relations that are no line)
  * @returns {{
  *   nodes: { key, label, color?, dependsOn?: string[], unassigned?: true, entityIds: string[], tableCount, internalRelationCount, hiddenRelationCount }[],
- *   edges: { key, kind: "fk" | "opaque", from, to, relations: string[], violation: null | "cycle" | "not-allowed" }[],
- *   layered: boolean
+ *   edges: { key, kind: "fk" | "opaque", from, to, relations: string[], violation: null | "cycle" | "not-allowed" | "service-boundary" }[],
+ *   layered: boolean,
+ *   services?: { services: { key, label, moduleKeys, fkInside }[], pairs: { a, b, fkAcross, opaqueAcross }[], unjudgedFkCount }
  * }} nodes in config order with the unassigned tables last (only when there are any). Relations to tile or badge
  *   tables take part in the layer check like any other; they stay hidden (counted on the module of the referencing
  *   table) unless their edge violates, then the edge shows them. Opaque references (no foreign key) get their own
  *   edge kind, are never judged and are not counted as foreign keys inside a module.
  */
-export function buildModuleGraph(model, { modules, moduleOf, tileOf }) {
+export function buildModuleGraph(model, { modules, services = {}, moduleOf, tileOf }) {
   const keyOf = new Map(model.entities.map(e => {
     const key = moduleOf(e);
     return [e.id, key && modules[key] ? key : UNASSIGNED];
@@ -102,7 +134,9 @@ export function buildModuleGraph(model, { modules, moduleOf, tileOf }) {
   const shown = unassigned.tableCount ? [...nodes, unassigned] : nodes;
   const order = new Map(shown.map((n, i) => [n.key, i]));
   const sorted = [...edgeByKey.values()].sort((a, b) => order.get(a.from) - order.get(b.from) || order.get(a.to) - order.get(b.to) || (a.kind === "fk" ? -1 : 1));
-  const layered = markViolations(sorted, modules);
+  const layered = markLayerViolations(sorted, modules);
+  const hasServices = Object.keys(services).length > 0;
+  if (hasServices) markServiceViolations(sorted, modules);
   // Hidden relations (tile/badge) were judged together with the rest; they only appear when their edge violates.
   const edges = [];
   for (const edge of sorted) {
@@ -114,5 +148,5 @@ export function buildModuleGraph(model, { modules, moduleOf, tileOf }) {
     }
     edges.push(edge);
   }
-  return { nodes: shown, edges, layered };
+  return { nodes: shown, edges, layered, ...(hasServices ? { services: serviceBalance(model, services, modules, keyOf) } : {}) };
 }

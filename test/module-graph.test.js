@@ -223,3 +223,53 @@ test("edge keys stay unique when module keys contain the old separators", () => 
   assert.equal(new Set(g.edges.map(e => e.key)).size, 2);
   assert.deepEqual(g.edges.map(e => [e.from, e.to]).sort(), [["a", "b->c"], ["a->b", "c"]]);
 });
+
+// ---------- services: database per service ----------
+const serviceModel = normalizeModel({
+  version: 1,
+  entities: [table("Book", "catalog"), table("Order", "ordering"), table("Cover", "assets"), table("Review", "assets"), table("Orphan")],
+  relations: [
+    ref("Order", "Book"), ref("Book", "Cover"), ref("Review", "Cover"), ref("Review", "Orphan"), ref("Orphan", "Book"), { ...ref("Order", "Cover"), opaque: true }, { ...ref("Book", "Orphan"), opaque: true },
+  ].map((r, i) => ({ ...r, id: "s" + i })),
+});
+const SERVICES = { store: { label: "Store" }, media: { label: "Media" } };
+function serviceGraph(modules, services = SERVICES) {
+  const config = normalizeConfig({ services, modules });
+  const axis = classificationAxes(config).module;
+  return buildModuleGraph(serviceModel, { modules: config.modules, services: config.services, moduleOf: e => classify(e, axis), tileOf: () => null });
+}
+const SERVICE_MODULES = { catalog: { label: "Catalog", service: "store" }, ordering: { label: "Ordering", service: "store" }, assets: { label: "Assets", service: "media" } };
+
+test("a foreign key across services is a service-boundary violation even when no module declares dependsOn", () => {
+  const g = serviceGraph(SERVICE_MODULES);
+  assert.equal(g.layered, false);
+  assert.equal(edge(g, "catalog", "assets").violation, "service-boundary");
+  assert.equal(edge(g, "ordering", "catalog").violation, null, "same service");
+  assert.equal(edge(g, "none", "catalog").violation, null, "unassigned tables are never judged");
+});
+
+test("the service boundary takes precedence over cycle and not-allowed; opaque across is never judged", () => {
+  const g = serviceGraph({
+    catalog: { label: "Catalog", service: "store", dependsOn: [] }, ordering: { label: "Ordering", service: "store", dependsOn: ["catalog"] },
+    assets: { label: "Assets", service: "media", dependsOn: ["catalog"] },
+  });
+  assert.equal(g.layered, true);
+  assert.equal(edge(g, "catalog", "assets").violation, "service-boundary", "would be a cycle with assets -> catalog or not-allowed for catalog");
+  assert.equal(g.edges.find(e => e.kind === "opaque" && e.from === "ordering").violation, null);
+  assert.equal(g.edges.find(e => e.kind === "opaque" && e.from === "ordering").to, "assets");
+});
+
+test("balance: foreign keys inside, per pair across and opaque across, unjudged foreign keys", () => {
+  const g = serviceGraph(SERVICE_MODULES);
+  assert.deepEqual(g.services, {
+    services: [{ key: "store", label: "Store", moduleKeys: ["catalog", "ordering"], fkInside: 1 }, { key: "media", label: "Media", moduleKeys: ["assets"], fkInside: 1 }],
+    pairs: [{ a: "store", b: "media", fkAcross: 1, opaqueAcross: 1 }],
+    unjudgedFkCount: 2,
+  });
+});
+
+test("without services there is no summary and no service rule", () => {
+  const g = graph(LAYERS);
+  assert.equal("services" in g, false);
+  assert.equal(g.edges.some(e => e.violation === "service-boundary"), false);
+});
