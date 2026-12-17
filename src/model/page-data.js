@@ -55,6 +55,27 @@ function moduleDependencies(spec) {
   return { ...(spec.dependsOn !== undefined ? { dependsOn: [...spec.dependsOn] } : {}), ...(spec.transitive !== undefined ? { transitive: spec.transitive } : {}) };
 }
 
+// Extra keys of a module spec: the layer rules plus service (a plain string); whether it names a declared service is checked by checkServices.
+function moduleService(spec) {
+  const dependencies = moduleDependencies(spec);
+  if (!dependencies || (spec.service !== undefined && typeof spec.service !== "string")) return null;
+  return { ...dependencies, ...(spec.service !== undefined ? { service: spec.service } : {}) };
+}
+
+// All-or-nothing: with services declared every module names one, and every service has a module. No default service.
+function checkServices(services, modules, issues) {
+  const declared = Object.keys(services).length > 0;
+  const used = new Set();
+  for (const [key, spec] of Object.entries(modules)) {
+    if (spec.service === undefined) {
+      if (declared) issues.push("modules." + key + ".service: names no service (services are declared, every module needs one)");
+    } else if (!declared) issues.push("modules." + key + ".service: no services are declared");
+    else if (!services[spec.service]) issues.push("modules." + key + ".service: unknown service \"" + spec.service + "\"");
+    else used.add(spec.service);
+  }
+  for (const key of Object.keys(services)) if (!used.has(key)) issues.push("services." + key + ": no module belongs to this service");
+}
+
 // dependsOn must name other declared modules and stay acyclic: a cycle would make every layer rule meaningless.
 function checkModuleDependencies(modules, issues) {
   for (const [key, spec] of Object.entries(modules)) {
@@ -108,13 +129,15 @@ export function normalizeConfig(raw = {}, label = "config") {
     if (raw[key] !== undefined && typeof raw[key] !== "string") issues.push(key + " must be a string");
   }
   const dataKinds = categories(raw.dataKinds, "dataKinds", issues);
-  const modules = categories(raw.modules, "modules", issues, { strict: true, extra: { dependsOn: "[module key]", transitive: "boolean (default true)" }, normalizeExtra: moduleDependencies });
+  const modules = categories(raw.modules, "modules", issues, { strict: true, extra: { dependsOn: "[module key]", transitive: "boolean (default true)", service: "service key" }, normalizeExtra: moduleService });
   checkModuleDependencies(modules, issues);
+  const services = categories(raw.services, "services", issues, { strict: true });
+  checkServices(services, modules, issues);
   const sections = raw.sections === undefined ? [] : raw.sections;
   const sectionsValid = Array.isArray(sections) && sections.every(s => isPlainObject(s) && typeof s.title === "string" && typeof s.markdown === "string" && Object.keys(s).every(k => k === "title" || k === "markdown"));
   if (!sectionsValid) issues.push("sections must be [{ title: string, markdown: string }]");
   if (raw.language !== undefined && raw.language !== "" && !(typeof raw.language === "string" && LANGUAGE_TAG.test(raw.language))) issues.push("language must be a language tag like \"en\" or \"de-CH\"");
-  const known = new Set(["$schema", "title", "description", "language", "storageKey", "dbDocPath", "tileTables", "dataKinds", "entityKinds", "modules", "entityModules", "notes", "sections", "strings"]);
+  const known = new Set(["$schema", "title", "description", "language", "storageKey", "dbDocPath", "tileTables", "dataKinds", "entityKinds", "modules", "services", "entityModules", "notes", "sections", "strings"]);
   for (const key of Object.keys(raw)) if (!known.has(key)) issues.push("unknown key \"" + key + "\"");
   const config = {
     title: raw.title || "",
@@ -126,6 +149,7 @@ export function normalizeConfig(raw = {}, label = "config") {
     dataKinds,
     entityKinds: assignments(raw.entityKinds, "entityKinds", dataKinds, "data kind", issues),
     modules,
+    services,
     entityModules: assignments(raw.entityModules, "entityModules", modules, "module", issues),
     notes: stringMap(raw.notes, "notes", issues),
     sections: sectionsValid ? sections.map(s => ({ title: s.title, markdown: s.markdown })) : [],

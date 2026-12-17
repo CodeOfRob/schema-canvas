@@ -105,3 +105,26 @@ test("modules.transitive: only a boolean next to dependsOn; kept only where decl
   assert.throws(() => normalizeConfig({ modules: { a: { label: "A", dependsOn: [], transitive: "no" } } }), /modules\.a must be/);
   assert.throws(() => normalizeConfig({ modules: { a: { label: "A", transitive: false } } }), /modules\.a\.transitive: needs dependsOn/);
 });
+
+// ---------- services ----------
+const services = { store: { label: "Store", color: "#0060a3", description: "the shop database" }, media: { label: "Media" } };
+const serviceModules = { catalog: { label: "Catalog", service: "store" }, ordering: { label: "Ordering", service: "store", dependsOn: ["catalog"] }, assets: { label: "Assets", service: "media" } };
+
+test("services are normalized and every module names its service; no services means none are carried", () => {
+  const config = normalizeConfig({ services, modules: serviceModules });
+  assert.deepEqual(config.services, services);
+  assert.equal(config.modules.catalog.service, "store");
+  assert.deepEqual(normalizeConfig(config), config);
+  assert.deepEqual(normalizeConfig({}).services, {});
+  assert.equal("service" in normalizeConfig({ modules }).modules.catalog, false);
+});
+
+test("services: all-or-nothing validation names the offending module or service", () => {
+  assert.throws(() => normalizeConfig({ services, modules: { ...serviceModules, extra: { label: "Extra" } } }), /modules\.extra\.service: names no service \(services are declared, every module needs one\)/);
+  assert.throws(() => normalizeConfig({ services, modules: { ...serviceModules, extra: { label: "Extra", service: "cache" } } }), /modules\.extra\.service: unknown service "cache"/);
+  assert.throws(() => normalizeConfig({ modules: serviceModules }), /modules\.catalog\.service: no services are declared/);
+  assert.throws(() => normalizeConfig({ services: { ...services, search: { label: "Search" } }, modules: serviceModules }), /services\.search: no module belongs to this service/);
+  assert.throws(() => normalizeConfig({ services: { none: { label: "None" } }, modules: {} }), /services: "none" is reserved/);
+  assert.throws(() => normalizeConfig({ services: { a: { label: "A", dependsOn: [] } }, modules: {} }), /services\.a must be/);
+  assert.throws(() => normalizeConfig({ services, modules: { a: { label: "A", service: 3 } } }), /modules\.a must be/);
+});
