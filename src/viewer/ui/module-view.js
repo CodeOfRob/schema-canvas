@@ -21,7 +21,7 @@ const MODULE_BOX = { w: 220, h: 92 };
  */
 function shownModuleGraph() {
   const model = activeModel();
-  const graph = buildModuleGraph(model, { modules: state.page.config.modules, moduleOf, tileOf: r => tileOf(model, r) });
+  const graph = buildModuleGraph(model, { modules: state.page.config.modules, services: state.page.config.services, moduleOf, tileOf: r => tileOf(model, r) });
   const visible = key => !state.hidden.module.has(key);
   const layoutEdges = graph.edges.filter(e => visible(e.from) && visible(e.to));
   const hidden = state.hiddenLines.has("opaque") ? layoutEdges.filter(e => e.kind === "opaque") : [];
@@ -69,7 +69,11 @@ function violationText(edge) {
     const directOnly = (axisSpec("module", edge.from) || {}).transitive === false;
     return (directOnly ? S.violationNotDirect : S.violationNotAllowed)(moduleName(edge.from), moduleName(edge.to));
   }
-  return "";
+  if (edge.violation === "service-boundary") {
+    const serviceOf = key => { const id = (axisSpec("module", key) || {}).service; return ((state.page.config.services || {})[id] || { label: id }).label; };
+    return S.violationServiceBoundary(moduleName(edge.from), moduleName(edge.to), serviceOf(edge.from), serviceOf(edge.to));
+  }
+  throw new Error("unknown module edge violation: " + edge.violation);
 }
 
 const edgeTitle = edge => (edge.kind === "opaque" ? S.moduleEdgeTitleOpaque : S.moduleEdgeTitle)(moduleName(edge.from), moduleName(edge.to));
@@ -123,9 +127,20 @@ function edgeItem(edge) {
   return { attr: 'data-edge="' + esc(edge.key) + '"', name: edgeTitle(edge), meta: String(edge.relations.length), viol: !!edge.violation };
 }
 
+// Plain text lines: FKs inside each service, per pair across (should be 0) and opaque across, FKs that cannot be judged.
+function serviceBalanceHtml(balance) {
+  const lines = [
+    ...balance.services.map(s => S.serviceBalanceInside(s.label, s.fkInside)),
+    ...balance.pairs.map(p => S.serviceBalanceAcross(balance.services.find(s => s.key === p.a).label, balance.services.find(s => s.key === p.b).label, p.fkAcross, p.opaqueAcross)),
+    S.serviceBalanceUnjudged(balance.unjudgedFkCount),
+  ];
+  return "<section><h3>" + esc(S.serviceBalanceTitle) + "</h3>" + lines.map(l => '<p class="muted">' + esc(l) + "</p>").join("") + "</section>";
+}
+
 function summaryHtml(graph) {
-  let html = "<section><h3>" + esc(S.moduleHelpTitle) + '</h3><p class="muted">' + esc(S.moduleHelp) + "</p><p class=\"muted\">" + (graph.layered ? esc(S.moduleRulesLegend) : esc(S.moduleRulesNone)) + "</p></section>";
-  if (graph.layered) {
+  let html = "<section><h3>" + esc(S.moduleHelpTitle) + '</h3><p class="muted">' + esc(S.moduleHelp) + "</p><p class=\"muted\">" + (graph.layered ? esc(S.moduleRulesLegend) : esc(S.moduleRulesNone)) + "</p>" + (graph.services ? '<p class="muted">' + esc(S.moduleRulesServices) + "</p>" : "") + "</section>";
+  if (graph.services) html += serviceBalanceHtml(graph.services);
+  if (graph.layered || graph.services) {
     const violations = graph.edges.filter(e => e.violation);
     html += "<section><h3>" + esc(S.moduleViolations) + " (" + violations.length + ")</h3>" + (violations.length ? items(violations.map(edgeItem)) : '<p class="muted">' + esc(S.moduleViolationsNone) + "</p>") + "</section>";
   }
