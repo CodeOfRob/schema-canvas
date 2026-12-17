@@ -109,12 +109,13 @@ module carry no tag; a page without `modules` shows neither tags nor the legend.
 and counts stay the same. The module view shows no tags and no legend (its boxes are the modules).
 
 A page with at least two of `dataKinds`, `modules` and `services` adds **Colour tables by** to the legend: **Data kind**
-(the default), **Module** or **Service** (only with `services`; a table has the service of its module) decides what the coloured left edge of each table shows, with the colour of that data kind or module. A table
-without a module has a plain edge in module mode. The legend shows the data-kind colours next to the choice while tables
-are coloured by data kind; the module colours are in the **Modules** section. The choice is saved per browser and only
-draws: the data-kind filter keeps filtering by data kind, the data-kind zones stay, the diff colours keep the other
-edges, and layouts, counts and exports do not change. A page with only one of the two keeps today's colouring and shows
-no choice.
+(the default), **Module** or **Service** (only with `services`; a table has the service of its module) decides what the
+coloured left edge of each table shows, with the colour of that data kind, module or service. A table without a module
+(or, in service mode, whose module has no service) has a plain edge. The legend shows the data-kind colours next to the
+choice while tables are coloured by data kind; the module colours are in the **Modules** section. The choice is saved
+per browser and only draws: the data-kind filter keeps filtering by data kind, the data-kind zones stay, the diff colours
+keep the other edges, and layouts, counts and exports do not change. A page with only one of the axes keeps today's
+colouring and shows no choice.
 
 **Areas** in that legend (off by default, saved per browser) draws a soft area in the module's colour behind the tables
 of each module: the rounded outline around tables that lie at most 120 px apart, so a module whose tables are spread out
