@@ -92,7 +92,7 @@ function serviceFramesSvg(boxes) {
   for (const [key, spec] of Object.entries(modules)) (byService[spec.service] = byService[spec.service] || []).push(key);
   return serviceFrames(boxes.map(b => ({ ...b, service: modules[b.module].service })), Object.keys(services)).map(f => {
     const label = services[f.service].label, only = isServiceFocused(state.hidden.module, byService, f.service);
-    const w = label.length * 7.5 + 20, title = (services[f.service].description ? services[f.service].description + ". " : "") + S.serviceFrameToggleTitle(label, only);
+    const w = label.length * 7.5 + 20, title = (services[f.service].description ? services[f.service].description + ". " : "") + (only ? S.serviceFrameShowAll : S.serviceFrameShowOnly)(label);
     return '<g class="sframe ' + axisClass("service", f.service) + '"><rect class="sbox" x="' + f.x + '" y="' + f.y + '" width="' + f.w + '" height="' + f.h + '" rx="16" />' +
       '<g class="sflabel" tabindex="0" role="button" aria-pressed="' + only + '" data-service="' + esc(f.service) + '"><title>' + esc(title) + '</title><rect x="' + (f.x + 14) + '" y="' + (f.y + 8) + '" width="' + w + '" height="20" rx="10" /><text x="' + (f.x + 24) + '" y="' + (f.y + 22) + '">' + esc(label) + "</text></g></g>";
   }).join("");
