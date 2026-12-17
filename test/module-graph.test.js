@@ -233,10 +233,10 @@ const serviceModel = normalizeModel({
   ].map((r, i) => ({ ...r, id: "s" + i })),
 });
 const SERVICES = { store: { label: "Store" }, media: { label: "Media" } };
-function serviceGraph(modules, services = SERVICES) {
+function serviceGraph(modules, services = SERVICES, model = serviceModel) {
   const config = normalizeConfig({ services, modules });
   const axis = classificationAxes(config).module;
-  return buildModuleGraph(serviceModel, { modules: config.modules, services: config.services, moduleOf: e => classify(e, axis), tileOf: () => null });
+  return buildModuleGraph(model, { modules: config.modules, services: config.services, moduleOf: e => classify(e, axis), tileOf: () => null });
 }
 const SERVICE_MODULES = { catalog: { label: "Catalog", service: "store" }, ordering: { label: "Ordering", service: "store" }, assets: { label: "Assets", service: "media" } };
 
@@ -254,9 +254,18 @@ test("the service boundary takes precedence over cycle and not-allowed; opaque a
     assets: { label: "Assets", service: "media", dependsOn: ["catalog"] },
   });
   assert.equal(g.layered, true);
-  assert.equal(edge(g, "catalog", "assets").violation, "service-boundary", "would be a cycle with assets -> catalog or not-allowed for catalog");
+  assert.equal(edge(g, "catalog", "assets").violation, "service-boundary", "would be not-allowed for catalog");
   assert.equal(g.edges.find(e => e.kind === "opaque" && e.from === "ordering").violation, null);
   assert.equal(g.edges.find(e => e.kind === "opaque" && e.from === "ordering").to, "assets");
+
+  // Foreign keys both ways across the boundary: without the service rule these two form a cycle.
+  const both = normalizeModel({ version: 1, entities: [table("Book", "catalog"), table("Cover", "assets")], relations: [{ ...ref("Book", "Cover"), id: "r0" }, { ...ref("Cover", "Book"), id: "r1" }] });
+  const modules = { catalog: { label: "Catalog", service: "store", dependsOn: [] }, assets: { label: "Assets", service: "media", dependsOn: ["catalog"] } };
+  const cyclic = serviceGraph(modules, SERVICES, both);
+  assert.equal(edge(cyclic, "catalog", "assets").violation, "service-boundary", "cycle and not-allowed would apply");
+  assert.equal(edge(cyclic, "assets", "catalog").violation, "service-boundary", "allowed by dependsOn and on the cycle, still the boundary");
+  const sameService = serviceGraph({ ...modules, assets: { ...modules.assets, service: "store" } }, { store: SERVICES.store }, both);
+  assert.equal(edge(sameService, "catalog", "assets").violation, "cycle", "control: inside one service the same keys are a cycle");
 });
 
 test("balance: foreign keys inside, per pair across and opaque across, unjudged foreign keys", () => {
