@@ -36,7 +36,7 @@ export const state = {
   hiddenLines: new Set(), // line types switched off in the legend (line-visibility.js; a viewer setting, drawing only)
   forceSpacing: 1,     // spacing factor of "Arrange by forces" (slider; a viewer setting)
   showIndexes: false,
-  tableColour: "kind",  // axis that colours the tables' left edge: "kind" or "module" (a viewer setting, drawing only)
+  tableColour: "kind",  // axis that colours the tables' left edge: "kind", "module" or "service" (a viewer setting, drawing only)
   showModuleAreas: false, // soft area behind the tables of each module (legend toggle; a viewer setting, drawing only)
   dimReviewed: false,
   zoneGap: 320,
@@ -65,9 +65,9 @@ export function popUndo() {
   return true;
 }
 
-// ---------- classification axes: data kind ("kind") and module ("module") ----------
+// ---------- classification axes: data kind ("kind"), module ("module") and service ("service", derived from the module) ----------
 // Category keys are user strings, so CSS classes use their position instead of the raw text.
-const AXIS_CLASS_PREFIX = { kind: "k-", module: "m-" };
+const AXIS_CLASS_PREFIX = { kind: "k-", module: "m-", service: "s-" };
 function axis(name) { return classificationAxes(state.page.config)[name]; }
 export function axisKeys(name) { return Object.keys(axis(name).categories); }
 export function axisSpec(name, key) { return (key && axis(name).categories[key]) || null; }
@@ -77,10 +77,21 @@ export function axisClass(name, key) { const i = axisKeys(name).indexOf(key); re
 export function axisOf(name, entity, options) { return classify(entity, axis(name), options); }
 export function kindOf(entity) { return axisOf("kind", entity); }
 export function moduleOf(entity) { return axisOf("module", entity); }
-/** Only a page with data kinds and modules lets the viewer choose what colours the tables. */
-export function canChooseTableColour() { return axisKeys("kind").length > 0 && axisKeys("module").length > 0; }
+/** Service of a table: the service of its module; null for a table without module (and on a page without services). */
+export function serviceOf(entity) {
+  const module = moduleOf(entity);
+  return (module && state.page.config.modules[module].service) || null;
+}
+/** The axes that can colour the tables on this page (a service axis exists only when services are declared). */
+export function tableColourChoices() { return ["kind", "module", "service"].filter(name => axisKeys(name).length > 0); }
+/** Only a page with at least two colour axes lets the viewer choose what colours the tables. */
+export function canChooseTableColour() { return tableColourChoices().length > 1; }
 /** The axis that colours the tables; a page with one axis (or none) keeps the data kind, as before the choice existed. */
-export function tableColourAxis() { return state.tableColour === "module" && canChooseTableColour() ? "module" : "kind"; }
+export function tableColourAxis() {
+  const choices = tableColourChoices();
+  if (!canChooseTableColour()) return "kind";
+  return choices.includes(state.tableColour) ? state.tableColour : choices.includes("kind") ? "kind" : choices[0];
+}
 /** True when a filter button hides the entity's data kind or module. */
 export function isFilteredOut(entity) {
   return state.hidden.kind.has(kindOf(entity) || UNASSIGNED) || state.hidden.module.has(moduleOf(entity) || UNASSIGNED);
@@ -136,7 +147,8 @@ export function loadPrefs(prefsKey, config) {
   state.hiddenLines = hiddenLineTypesFrom(readLocalJson(prefsKey + ":hidden-lines", null), readLocalJson(prefsKey + ":hide-opaque", false));
   state.dimReviewed = readLocalJson(prefsKey + ":dim-reviewed", false) === true;
   state.showModuleAreas = readLocalJson(prefsKey + ":module-areas", false) === true;
-  state.tableColour = readLocalJson(prefsKey + ":table-colour", "kind") === "module" ? "module" : "kind";
+  const savedColour = readLocalJson(prefsKey + ":table-colour", "kind");
+  state.tableColour = ["module", "service"].includes(savedColour) ? savedColour : "kind";
   const spacing = readLocalJson(prefsKey + ":force-spacing", null);
   if (Number.isFinite(spacing) && spacing >= SPACING_RANGE.min && spacing <= SPACING_RANGE.max) state.forceSpacing = spacing;
   const zoneGap = readLocalJson(prefsKey + ":zone-gap", null), groupJoin = readLocalJson(prefsKey + ":group-join", null);

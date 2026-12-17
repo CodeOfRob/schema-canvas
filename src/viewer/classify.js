@@ -1,4 +1,4 @@
-// Classification axes of a table: data kind (what the table holds) and module (which part of the system owns it).
+// Classification axes of a table: data kind (what the table holds), module (which part of the system owns it) and service (which database it lives in).
 // Both resolve the same way, so there is one resolver; an axis only says where its values live.
 import { UNASSIGNED } from "../model/page-data.js";
 
@@ -7,6 +7,8 @@ export function classificationAxes(config) {
   return {
     kind: { property: "kind", categories: config.dataKinds, byName: config.entityKinds },
     module: { property: "module", categories: config.modules, byName: config.entityModules },
+    // Derived: a table's service is its module's (state.js serviceOf), so there is nothing to resolve by name here.
+    service: { property: "service", categories: config.services, byName: {} },
   };
 }
 

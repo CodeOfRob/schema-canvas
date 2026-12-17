@@ -13,11 +13,11 @@ import { fingerprintModel } from "./snapshot-base.js";
 
 const PALETTE = ["#0060a3", "#a86400", "#54606d", "#7a3e9d", "#00796b", "#b0306a"];
 
-// Axis classes are k-0, k-1, ... (data kinds) and m-0, m-1, ... (modules): keys are user text, so they never reach CSS directly.
-function injectAxisStyles({ dataKinds, modules }) {
+// Axis classes are k-0, k-1, ... (data kinds), m-0, m-1, ... (modules) and s-0, s-1, ... (services): keys are user text, so they never reach CSS directly.
+function injectAxisStyles({ dataKinds, modules, services }) {
   const color = (spec, i) => spec.color || PALETTE[i % PALETTE.length];
   const kindRules = Object.values(dataKinds).map((spec, i) =>
-    ".world:not(.by-module) .ent.k-" + i + " { border-left: 5px solid " + color(spec, i) + "; }\n" +
+    ".world:not(.by-module):not(.by-service) .ent.k-" + i + " { border-left: 5px solid " + color(spec, i) + "; }\n" +
     ".lkey.k-" + i + "::before { background: " + color(spec, i) + "; }\n" +
     ".zone.k-" + i + " { border-color: " + color(spec, i) + "; background: color-mix(in srgb, " + color(spec, i) + " 9%, transparent); }\n" +
     ".zone.k-" + i + " .zl { background: " + color(spec, i) + "; }\n" +
@@ -28,8 +28,13 @@ function injectAxisStyles({ dataKinds, modules }) {
     "button.filterbtn.m-" + i + "::before, .ent .mtag.m-" + i + "::before, .lkey.m-" + i + "::before { background: " + color(spec, i) + "; }\n" +
     ".ent .mtag.m-" + i + " { border-color: color-mix(in srgb, " + color(spec, i) + " 60%, var(--line)); }\n" +
     "svg.mareas path.m-" + i + " { fill: " + color(spec, i) + "; stroke: " + color(spec, i) + "; }");
+  const serviceRules = Object.values(services).map((spec, i) =>
+    ".world.by-service .ent.s-" + i + " { border-left: 5px solid " + color(spec, i) + "; }\n" +
+    ".lkey.s-" + i + "::before { background: " + color(spec, i) + "; }\n" +
+    "svg.links g.sframe.s-" + i + " rect { stroke: " + color(spec, i) + "; fill: color-mix(in srgb, " + color(spec, i) + " 7%, transparent); }\n" +
+    "svg.links g.sframe.s-" + i + " text { fill: " + color(spec, i) + "; }");
   const style = document.createElement("style");
-  style.textContent = [...kindRules, ...moduleRules].join("\n");
+  style.textContent = [...kindRules, ...moduleRules, ...serviceRules].join("\n");
   document.head.appendChild(style);
 }
 
